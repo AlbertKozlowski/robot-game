@@ -58,3 +58,12 @@ export const silhouette = () => svg(`<svg viewBox="0 0 360 296" class="silhouett
   <rect x="76" y="202" width="168" height="88" rx="40"/>
   <rect x="264" y="28" width="94" height="94" rx="20"/>
 </svg>`);
+
+// Drawn as SVG because Windows does not display flag emojis.
+const FLAGS = {
+  en: `<path fill="#012169" d="M0 0h60v36H0z"/><path stroke="#fff" stroke-width="7" d="M0 0l60 36M60 0L0 36"/>
+    <path stroke="#c8102e" stroke-width="2.500" d="M0 0l60 36M60 0L0 36"/><path stroke="#fff" stroke-width="12" d="M30 0v36M0 18h60"/>
+    <path stroke="#c8102e" stroke-width="7" d="M30 0v36M0 18h60"/>`,
+  pl: '<path fill="#fff" d="M0 0h60v18H0z"/><path fill="#dc143c" d="M0 18h60v18H0z"/>',
+};
+export const flag = (lang) => svg(`<svg viewBox="0 0 60 36" class="flag" aria-hidden="true">${FLAGS[lang]}</svg>`);

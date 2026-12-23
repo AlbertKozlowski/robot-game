@@ -1,7 +1,7 @@
 import { movesForCard, slotStatus, healthyCount, GOAL } from './engine.js';
 import { commentText, getLang, label, logText, setLang, t } from './i18n.js';
 import { GuestRoom, HostRoom } from './net.js';
-import { icon, silhouette } from './art.js';
+import { flag, icon, silhouette } from './art.js';
 import { BAYS, bayStyle, cardFace, h, partFace } from './cards.js';
 import { openRules } from './rules.js';
 import { VERSION } from './version.js';
@@ -117,11 +117,12 @@ function render() {
 }
 
 function languagePicker() {
-  return h('div', { class: 'row lang', role: 'group', 'aria-label': t('language') },
+  return h('div', { class: 'row lang', role: 'group', 'aria-labelledby': 'lang-title' },
+    h('span', { id: 'lang-title' }, `${t('language')}:`),
     [['en', 'English'], ['pl', 'Polski']].map(([code, name]) => h('button', {
-      type: 'button', lang: code, 'aria-pressed': String(getLang() === code),
+      type: 'button', lang: code, 'aria-label': name, title: name, 'aria-pressed': String(getLang() === code),
       onclick: () => { setLang(code); render(); },
-    }, name)));
+    }, flag(code))));
 }
 
 function homeScreen() {
