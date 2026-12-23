@@ -12,6 +12,7 @@ let room = null;
 let data = null; // last { code, isHost, seats, view }
 let busy = false;
 let ui = {}; // { card, from, swap:Set|null }
+let bannerHidden = false; // the player closed the win banner to look at the table
 let fx = null; // event to animate during the current render only
 
 
@@ -87,11 +88,15 @@ async function enter(name, code) {
 /** Plays sounds for whatever changed and returns the event to animate, if any. */
 function react(before, now) {
   if (!now) return null;
+  if (now.winner === null) bannerHidden = false;
   const { event } = now;
   const fresh = before ? before.event.seq !== event.seq : event.type === 'start';
   if (!fresh) return null;
   playSound(event.type);
-  if (now.winner !== null) playSound(now.winner === now.me ? 'win' : 'lose', 0.5);
+  if (now.winner !== null) {
+    playSound(now.winner === now.me ? 'win' : 'lose', 0.7);
+    playSound('fireworks', 1);
+  }
   else if (now.turn === now.me && before?.turn !== now.me) playSound('turn', 0.55);
   return event;
 }
@@ -173,7 +178,42 @@ function gameScreen() {
       h('div', { class: 'desk' }, controls(card, moves), hand())),
     h('ol', { class: 'log', 'aria-label': 'Game log' },
       [...v.log].reverse().map((t) => h('li', {}, t))),
+    ...(v.winner !== null && !bannerHidden ? [winBanner()] : []),
   ];
+}
+
+const winButtons = () => (data.isHost
+  ? h('span', { class: 'row' },
+    h('button', { class: 'primary', onclick: () => room.start() }, 'Play again'),
+    h('button', { onclick: () => room.toLobby() }, 'Back to room'))
+  : h('span', {}, 'The host can start another game.'));
+
+// Firework positions (% of the screen) and start delays in seconds
+const BURSTS = [
+  [14, 20, 0], [84, 16, 0.5], [50, 10, 1], [10, 62, 1.4], [90, 58, 0.9], [28, 86, 1.8], [72, 88, 0.3],
+];
+
+function fireworks() {
+  return h('div', { class: 'fireworks', 'aria-hidden': 'true' }, BURSTS.map(([x, y, delay], i) =>
+    h('div', { class: 'burst', style: `left:${x}%;top:${y}%;--delay:${delay}s` },
+      h('span', { class: 'bang' }, i % 2 ? '🎇' : '🎆'),
+      Array.from({ length: 8 }, (_, k) =>
+        h('span', { class: 'spark', style: `--angle:${k * 45}deg` }, ['✨', '⭐', '🎉'][(i + k) % 3])))));
+}
+
+function winBanner() {
+  const v = data.view;
+  const { name } = v.players[v.winner];
+  const mine = v.winner === v.me;
+  // Right after the winning move, wait for the last part to drop into place.
+  return h('div', { class: `win${fx ? ' fresh' : ''}`, role: 'dialog', 'aria-labelledby': 'win-title' },
+    fireworks(),
+    h('div', { class: 'win-card' },
+      h('div', { class: 'trophy', 'aria-hidden': 'true' }, '🏆'),
+      h('h2', { id: 'win-title' }, mine ? 'You win!' : `${name} wins!`),
+      h('p', {}, mine ? 'Your robot is up and running.' : 'Their robot is up and running.'),
+      winButtons(),
+      h('button', { class: 'quiet', onclick: () => { bannerHidden = true; render(); } }, 'Look at the table')));
 }
 
 function robot(i, moves) {
@@ -243,11 +283,7 @@ function controls(card, moves) {
   if (v.winner !== null) {
     return h('div', { class: 'controls' },
       h('strong', {}, v.winner === v.me ? 'You win!' : `${v.players[v.winner].name} wins.`),
-      data.isHost
-        ? h('span', { class: 'row' },
-          h('button', { class: 'primary', onclick: () => room.start() }, 'Play again'),
-          h('button', { onclick: () => room.toLobby() }, 'Back to room'))
-        : h('span', {}, 'The host can start another game.'));
+      bannerHidden && winButtons());
   }
   if (v.turn !== v.me)
     return h('div', { class: 'controls' }, h('span', {}, `${v.players[v.turn].name} is playing…`));

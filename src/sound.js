@@ -78,6 +78,15 @@ const SOUNDS = {
   },
   turbo: (t) => { tone(t, 140, 0.5, { type: 'sawtooth', to: 1100, vol: 0.14 }); noise(t, 0.5, { freq: 600, to: 4000, vol: 0.25 }); },
   win: (t) => melody(t, [523, 659, 784, 1047, 784, 1047], 0.12, { type: 'square', vol: 0.12 }),
+  // Whistle up, then a crackling bang, three times
+  fireworks: (t) => {
+    for (let i = 0; i < 3; i++) {
+      const at = t + i * 0.55;
+      tone(at, 500 + i * 120, 0.35, { type: 'sine', to: 1900, vol: 0.06 });
+      noise(at + 0.36, 0.45, { freq: 700, to: 150, vol: 0.5 });
+      for (let k = 0; k < 6; k++) noise(at + 0.45 + k * 0.05, 0.03, { freq: 5000, vol: 0.2 });
+    }
+  },
   lose: (t) => melody(t, [392, 330, 262], 0.2, { vol: 0.22 }),
 };
 
