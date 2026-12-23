@@ -1,0 +1,29 @@
+# Botch!
+
+A browser card game for 2–6 players (and bots), connected over WebRTC.
+Build a robot from four working parts before anyone else does. Full rules are in the game.
+
+## Running
+
+    npm start        # http://localhost:8080
+    npm test         # rules tests
+
+The game is plain static files with no build step. To play over the internet, put the folder
+on any HTTPS host (such as GitHub Pages), create a room and send the link.
+
+## How it works
+
+- `src/engine.js`: rules, no DOM or network
+- `src/bot.js`: bot
+- `src/net.js`: WebRTC rooms; the host's browser enforces the rules and sends each player only their own view
+- `src/main.js`, `src/art.js`, `style.css`: interface and artwork
+- `src/cards.js`, `src/rules.js`: card building blocks and the illustrated rules
+- `src/sound.js`: sound effects, synthesized in the browser (no audio files)
+
+Connections are set up through the public PeerJS server. To use your own: `?peer=host:port`.
+
+## Limitations
+
+- The host must keep the tab open: closing or refreshing it ends the game.
+- The host could technically inspect everyone's cards in browser memory, so play with friends.
+- A disconnected player can return in the same browser tab; until then a bot plays for them.
