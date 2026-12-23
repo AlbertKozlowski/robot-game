@@ -1,8 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { applyMove, newGame } from '../src/engine.js';
 import { BOT_NAMES, chooseMove, pickComment } from '../src/bot.js';
 import { commentCount, commentText, logText, setLang, STRINGS, t } from '../src/i18n.js';
+import { VERSION } from '../src/version.js';
+
+test('the footer version matches package.json', () => {
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(version, `${VERSION}.0`);
+});
 
 test('both languages have the same keys, list lengths and parameters', () => {
   const { en, pl } = STRINGS;

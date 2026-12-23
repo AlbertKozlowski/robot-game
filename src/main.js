@@ -4,6 +4,7 @@ import { GuestRoom, HostRoom } from './net.js';
 import { icon, silhouette } from './art.js';
 import { BAYS, bayStyle, cardFace, h, partFace } from './cards.js';
 import { openRules } from './rules.js';
+import { VERSION } from './version.js';
 import { isMuted, playSound, setMuted } from './sound.js';
 
 const app = document.getElementById('app');
@@ -417,4 +418,5 @@ function dropAt(x, y) {
   if (moves.length === 1 && !moves[0].slot) play(moves[0]);
 }
 
+document.getElementById('version').textContent = `v${VERSION}`;
 render();
