@@ -1,7 +1,8 @@
-import { label, movesForCard, NAMES, slotStatus, healthyCount, GOAL } from './engine.js';
+import { movesForCard, slotStatus, healthyCount, GOAL } from './engine.js';
+import { commentText, getLang, label, logText, setLang, t } from './i18n.js';
 import { GuestRoom, HostRoom } from './net.js';
 import { icon, silhouette } from './art.js';
-import { BAYS, bayStyle, cardFace, h, partFace, STATUS } from './cards.js';
+import { BAYS, bayStyle, cardFace, h, partFace } from './cards.js';
 import { openRules } from './rules.js';
 import { isMuted, playSound, setMuted } from './sound.js';
 
@@ -12,23 +13,15 @@ let room = null;
 let data = null; // last { code, isHost, seats, view }
 let busy = false;
 let ui = {}; // { card, from, swap:Set|null }
+let bubble = null; // bot comment currently shown: { id, player, mood, line }
+let bubbleTimer;
 let bannerHidden = false; // the player closed the win banner to look at the table
 let fx = null; // event to animate during the current render only
 
 
-const HINT = {
-  module: 'Put it on your robot: drag it to the glowing outline or click there.',
-  fault: "Choose an opponent's part.",
-  patch: 'Choose one of your parts.',
-  magnet: 'Choose a part to take from an opponent.',
-  surge: "Choose your faulty part, then an opponent's part.",
-  scrapyard: 'Choose a part from the scrap.',
-  storm: 'Every part with a single patch loses it, including yours.',
-  turbo: 'Draw up to 4 cards and go again.',
-};
-
 let toastTimer;
-function toast(text) {
+function toast(message) {
+  const text = t(message);
   toastBox.textContent = text;
   toastBox.classList.add('show');
   clearTimeout(toastTimer);
@@ -54,8 +47,8 @@ function leave(message) {
 async function enter(name, code) {
   if (busy) return;
   name = name.trim();
-  if (!name) return toast('Enter your name');
-  if (code !== null && code.length !== 5) return toast('A room code has 5 characters');
+  if (!name) return toast('err_name');
+  if (code !== null && code.length !== 5) return toast('err_code');
   localStorage.setItem('name', name);
   busy = true;
   render();
@@ -65,7 +58,9 @@ async function enter(name, code) {
     onUpdate(update) {
       const before = data?.view;
       data = update;
-      ui = {};
+      // Keep the selected card when only a comment or a connection changed.
+      if (before?.event.seq !== update.view?.event.seq) ui = {};
+      showComment(update);
       fx = react(before, update.view);
       render();
       fx = null;
@@ -81,7 +76,20 @@ async function enter(name, code) {
     if (code !== null) history.replaceState(null, '', `#${code}`);
     render();
   } catch (e) {
-    if (room === current) leave(e.message);
+    if (room === current) leave(e.text ?? e.message);
+  }
+}
+
+function showComment({ speech, view }) {
+  if (!view || !speech) bubble = null;
+  else if (speech.id !== bubble?.id) {
+    bubble = { ...speech, visible: true };
+    playSound('chat', 0.3);
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => {
+      if (bubble) bubble.visible = false;
+      document.querySelector('.bubble')?.remove();
+    }, 6500);
   }
 }
 
@@ -107,6 +115,14 @@ function render() {
   app.replaceChildren(...(data?.view ? gameScreen() : data ? lobbyScreen() : homeScreen()));
 }
 
+function languagePicker() {
+  return h('div', { class: 'row lang', role: 'group', 'aria-label': t('language') },
+    [['en', 'English'], ['pl', 'Polski']].map(([code, name]) => h('button', {
+      type: 'button', lang: code, 'aria-pressed': String(getLang() === code),
+      onclick: () => { setLang(code); render(); },
+    }, name)));
+}
+
 function homeScreen() {
   const invited = roomFromUrl();
   const name = h('input', {
@@ -119,46 +135,47 @@ function homeScreen() {
   };
   return [h('main', { class: 'panel' },
     h('h1', {}, 'Botch!'),
-    h('p', {}, 'Build a robot from four working parts before anyone else does. 2–6 players.'),
-    h('label', { for: 'name' }, 'Your name'), name,
+    h('p', {}, t('tagline')),
+    h('label', { for: 'name' }, t('yourName')), name,
     h('form', { onsubmit: join },
-      h('label', { for: 'code' }, 'Room code'),
+      h('label', { for: 'code' }, t('roomCode')),
       h('div', { class: 'row' }, code,
-        h('button', { class: invited ? 'primary' : '', disabled: busy }, 'Join'))),
+        h('button', { class: invited ? 'primary' : '', disabled: busy }, t('join')))),
     h('button', {
       class: invited ? '' : 'primary', disabled: busy, onclick: () => enter(name.value, null),
-    }, busy ? 'Connecting…' : 'Create a new room'),
-    rulesButton())];
+    }, busy ? t('connecting') : t('createRoom')),
+    rulesButton(), languagePicker())];
 }
 
 function lobbyScreen() {
   const link = `${location.origin}${location.pathname}${location.search}#${data.code}`;
   const copy = () => navigator.clipboard.writeText(link)
-    .then(() => toast('Link copied'), () => prompt('Copy this link:', link));
+    .then(() => toast('linkCopied'), () => prompt(t('copyThis'), link));
   return [h('main', { class: 'panel' },
-    h('h1', {}, 'Room ', h('span', { class: 'code' }, data.code)),
-    h('button', { onclick: copy }, 'Copy invite link'),
+    h('h1', {}, t('room'), ' ', h('span', { class: 'code' }, data.code)),
+    h('button', { onclick: copy }, t('copyLink')),
     h('ul', { class: 'seats' }, data.seats.map((s, i) => h('li', {},
-      h('span', {}, s.name, i === 0 ? ' (host)' : ''),
+      h('span', {}, s.name, i === 0 ? ` ${t('isHost')}` : ''),
       data.isHost && i > 0 &&
-        h('button', { onclick: () => room.removeSeat(i), 'aria-label': `Remove ${s.name}` }, 'Remove')))),
+        h('button', { onclick: () => room.removeSeat(i), 'aria-label': t('removeName', { name: s.name }) }, t('remove'))))),
     data.isHost
       ? h('div', { class: 'row' },
-        h('button', { onclick: () => room.addBot(), disabled: data.seats.length >= 6 }, 'Add a bot'),
+        h('button', { onclick: () => room.addBot(), disabled: data.seats.length >= 6 }, t('addBot')),
         h('button', { class: 'primary', onclick: () => room.start(), disabled: data.seats.length < 2 },
-          'Start game'))
-      : h('p', {}, 'Waiting for the host to start the game.'),
-    h('div', { class: 'row' }, rulesButton(), h('button', { onclick: () => leave() }, 'Leave')))];
+          t('startGame')))
+      : h('p', {}, t('waitingForHost')),
+    languagePicker(),
+    h('div', { class: 'row' }, rulesButton(), h('button', { onclick: () => leave() }, t('leave'))))];
 }
 
 function soundButton() {
   return h('button', {
     'aria-pressed': String(!isMuted()),
     onclick: () => { setMuted(!isMuted()); playSound('select'); render(); },
-  }, isMuted() ? 'Sound: off' : 'Sound: on');
+  }, t(isMuted() ? 'soundOff' : 'soundOn'));
 }
 
-const rulesButton = () => h('button', { onclick: openRules }, 'Rules');
+const rulesButton = () => h('button', { onclick: openRules }, t('rules'));
 
 const selectedCard = () => data.view.hand.find((c) => c.id === ui.card);
 
@@ -170,23 +187,28 @@ function gameScreen() {
   return [
     h('header', { class: 'bar' },
       h('strong', {}, 'Botch!'),
-      h('span', {}, `Deck ${v.deckCount} · Scrap ${v.discardCount}`),
+      h('span', {}, t('piles', { deck: v.deckCount, scrap: v.discardCount })),
       h('span', { class: 'row' }, soundButton(), rulesButton(),
-        h('button', { onclick: () => confirm('Leave the game?') && leave() }, 'Leave'))),
+        h('button', { onclick: () => confirm(t('leaveConfirm')) && leave() }, t('leave')))),
     h('section', { class: 'rivals' }, order.map((i) => robot(i, moves))),
     h('section', { class: 'mine' }, robot(v.me, moves),
       h('div', { class: 'desk' }, controls(card, moves), hand())),
-    h('ol', { class: 'log', 'aria-label': 'Game log' },
-      [...v.log].reverse().map((t) => h('li', {}, t))),
+    h('ol', { class: 'log', 'aria-label': t('gameLog') },
+      [...v.log].reverse().map(logLine)),
     ...(v.winner !== null && !bannerHidden ? [winBanner()] : []),
   ];
 }
 
+function logLine(entry) {
+  if (entry.key !== 'say') return h('li', {}, logText(entry));
+  return h('li', { class: 'say' }, h('b', {}, `${entry.p}:`), ' ', commentText(entry));
+}
+
 const winButtons = () => (data.isHost
   ? h('span', { class: 'row' },
-    h('button', { class: 'primary', onclick: () => room.start() }, 'Play again'),
-    h('button', { onclick: () => room.toLobby() }, 'Back to room'))
-  : h('span', {}, 'The host can start another game.'));
+    h('button', { class: 'primary', onclick: () => room.start() }, t('playAgain')),
+    h('button', { onclick: () => room.toLobby() }, t('backToRoom')))
+  : h('span', {}, t('hostCanRestart')));
 
 // Firework positions (% of the screen) and start delays in seconds
 const BURSTS = [
@@ -210,10 +232,11 @@ function winBanner() {
     fireworks(),
     h('div', { class: 'win-card' },
       h('div', { class: 'trophy', 'aria-hidden': 'true' }, '🏆'),
-      h('h2', { id: 'win-title' }, mine ? 'You win!' : `${name} wins!`),
-      h('p', {}, mine ? 'Your robot is up and running.' : 'Their robot is up and running.'),
+      h('h2', { id: 'win-title' }, mine ? t('youWin') : t('nameWins', { name })),
+      h('p', {}, t(mine ? 'yourRobotRuns' : 'theirRobotRuns')),
+      bubble && h('blockquote', {}, h('b', {}, `${v.players[bubble.player].name}:`), ' ', commentText(bubble)),
       winButtons(),
-      h('button', { class: 'quiet', onclick: () => { bannerHidden = true; render(); } }, 'Look at the table')));
+      h('button', { class: 'quiet', onclick: () => { bannerHidden = true; render(); } }, t('lookAtTable'))));
 }
 
 function robot(i, moves) {
@@ -222,10 +245,11 @@ function robot(i, moves) {
   const seat = data.seats[i];
   const active = v.winner === null && v.turn === i;
   return h('article', { class: `robot${active ? ' active' : ''}${v.winner === i ? ' winner' : ''}` },
-    h('h2', {}, i === v.me ? `${p.name} (you)` : p.name,
-      seat && !seat.online && h('small', {}, ' disconnected, bot is playing')),
+    h('h2', {}, i === v.me ? `${p.name} ${t('isYou')}` : p.name,
+      seat && !seat.online && h('small', {}, ` ${t('away')}`)),
     h('p', { class: 'meta' },
-      `Working: ${healthyCount(p.body)}/${GOAL} · Cards: ${p.handCount}${active ? ' · Playing now' : ''}`),
+      `${t('working', { n: healthyCount(p.body), goal: GOAL, cards: p.handCount })}${active ? ` · ${t('playingNow')}` : ''}`),
+    bubble?.visible && bubble.player === i && h('p', { class: 'bubble' }, commentText(bubble)),
     h('div', { class: 'body', 'data-player': i }, silhouette(),
       Object.keys(BAYS).map((color) => bay(i, color, moves))));
 }
@@ -242,8 +266,8 @@ function bay(i, color, moves) {
     return h('button', {
       class: `slot vacant c-${color}${install ? ' target' : ''}${hit}`,
       style, disabled: !install, onclick: () => play(install),
-      'aria-label': `${NAMES[color]}, empty`, title: NAMES[color],
-    }, icon(color), h('span', { class: 'title' }, NAMES[color]));
+      'aria-label': t('emptyBay', { part: t(color) }), title: t(color),
+    }, icon(color), h('span', { class: 'title' }, t(color)));
   }
 
   const id = slot.module.id;
@@ -259,8 +283,8 @@ function bay(i, color, moves) {
     onclick: isSource
       ? () => { playSound('select'); ui.from = id; render(); }
       : () => target && play(target),
-    'aria-label': `${NAMES[color]}, ${STATUS[status]}`,
-    title: `${NAMES[color]}: ${STATUS[status]}`,
+    'aria-label': `${t(color)}, ${t(`status_${status}`)}`,
+    title: `${t(color)}: ${t(`status_${status}`)}`,
   },
   partFace(slot));
 }
@@ -282,38 +306,38 @@ function controls(card, moves) {
   const v = data.view;
   if (v.winner !== null) {
     return h('div', { class: 'controls' },
-      h('strong', {}, v.winner === v.me ? 'You win!' : `${v.players[v.winner].name} wins.`),
+      h('strong', {}, v.winner === v.me ? t('youWin') : t('nameWins', { name: v.players[v.winner].name })),
       bannerHidden && winButtons());
   }
   if (v.turn !== v.me)
-    return h('div', { class: 'controls' }, h('span', {}, `${v.players[v.turn].name} is playing…`));
+    return h('div', { class: 'controls' }, h('span', {}, t('namePlaying', { name: v.players[v.turn].name })));
 
   if (ui.swap) {
     return h('div', { class: 'controls' },
-      h('span', {}, 'Select the cards you want to discard.'),
+      h('span', {}, t('selectDiscard')),
       h('span', { class: 'row' },
         h('button', {
           class: 'primary', disabled: !ui.swap.size,
           onclick: () => play({ type: 'discard', cardIds: [...ui.swap] }),
-        }, `Swap (${ui.swap.size})`),
-        h('button', { onclick: () => { ui = {}; render(); } }, 'Cancel')));
+        }, t('swapN', { n: ui.swap.size })),
+        h('button', { onclick: () => { ui = {}; render(); } }, t('cancel'))));
   }
-  const swap = h('button', { onclick: () => { ui = { swap: new Set() }; render(); } }, 'Swap cards');
+  const swap = h('button', { onclick: () => { ui = { swap: new Set() }; render(); } }, t('swapCards'));
   if (!card) {
     return h('div', { class: 'controls' },
-      h('strong', {}, v.extra ? 'Turbo! Go again.' : 'Your turn. Choose a card.'), swap);
+      h('strong', {}, t(v.extra ? 'turboAgain' : 'yourTurn')), swap);
   }
   if (!moves.length)
-    return h('div', { class: 'controls' }, h('span', {}, 'This card cannot be played right now.'), swap);
+    return h('div', { class: 'controls' }, h('span', {}, t('cannotPlay')), swap);
 
   const direct = moves.length === 1 && !moves[0].slot && !moves[0].scrap && moves[0];
   // Identical modules in the scrap pile are interchangeable: offer one per colour.
   const scrap = new Map(moves.filter((m) => m.scrap)
     .map((m) => [label(v.discard.find((c) => c.id === m.scrap)), m]));
   return h('div', { class: 'controls' },
-    h('span', {}, HINT[card.action ?? card.kind]),
+    h('span', {}, t(`hint_${card.action ?? card.kind}`)),
     h('span', { class: 'row' },
-      direct && h('button', { class: 'primary', onclick: () => play(direct) }, 'Play'),
+      direct && h('button', { class: 'primary', onclick: () => play(direct) }, t('play')),
       [...scrap].map(([name, m]) => h('button', { class: 'primary', onclick: () => play(m) }, name)),
       swap));
 }
@@ -334,7 +358,7 @@ function hand() {
       class: `card k-${c.kind} c-${c.color ?? 'action'}${on ? ' selected' : ''}`,
       disabled: !myTurn, 'aria-pressed': String(on), onclick: click,
       onpointerdown: (e) => !ui.swap && startDrag(e, c),
-      title: HINT[c.action ?? c.kind],
+      title: t(`hint_${c.action ?? c.kind}`),
     }, cardFace(c));
   }));
 }

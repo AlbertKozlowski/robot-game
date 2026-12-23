@@ -1,5 +1,26 @@
 import { applyMove, healthyCount, movesForCard, slotStatus } from './engine.js';
 
+export const BOT_NAMES = [
+  'Alice', 'Arthur', 'Daisy', 'Edgar', 'George', 'Grace', 'Harriet', 'Henry', 'Mabel', 'Oliver', 'Ruby', 'Walter',
+];
+
+/** Who might comment on the last move, and in what mood: { player, mood } or null. */
+export function pickComment({ event, winner }, actor, bots, rng = Math.random) {
+  if (winner !== null) {
+    if (bots.includes(winner)) return { player: winner, mood: 'win' };
+    return bots.length ? { player: bots[Math.floor(rng() * bots.length)], mood: 'lose' } : null;
+  }
+  const options = [];
+  const add = (player, mood) => bots.includes(player) && options.push({ player, mood });
+  if (event.type === 'fault' || event.type === 'scrap') {
+    add(actor, 'attack');
+    add(event.player, 'hurt');
+  } else if (event.type === 'block') add(event.player, 'blocked');
+  else if (event.type === 'magnet') add(actor, 'steal');
+  else if (['install', 'lock', 'swap'].includes(event.type)) add(actor, event.type);
+  return options[Math.floor(rng() * options.length)] ?? null;
+}
+
 const VALUE = { faulty: 1.5, ok: 6, shielded: 8, locked: 11 };
 const bodyScore = (body) =>
   body.reduce((sum, s) => sum + VALUE[slotStatus(s)], 0) + healthyCount(body) ** 2;

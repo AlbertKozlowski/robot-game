@@ -52,6 +52,7 @@ const melody = (t, notes, step, options) =>
 const SOUNDS = {
   select: (t) => tone(t, 660, 0.06, { vol: 0.12, to: 880 }),
   turn: (t) => melody(t, [660, 880], 0.1, { type: 'sine', vol: 0.22 }),
+  chat: (t) => melody(t, [420, 610, 500], 0.06, { type: 'square', vol: 0.05 }),
   start: (t) => { for (let i = 0; i < 7; i++) noise(t + i * 0.06, 0.05, { freq: 2200 + i * 150, vol: 0.3 }); },
   swap: (t) => { for (let i = 0; i < 3; i++) noise(t + i * 0.08, 0.07, { freq: 1800, to: 3200, vol: 0.3 }); },
   // Ratchet clicks, then the part locks in

@@ -1,5 +1,5 @@
 // DOM building blocks shared by the game board and the illustrated rules.
-import { label, NAMES } from './engine.js';
+import { label, t } from './i18n.js';
 import { gear, icon } from './art.js';
 
 /** Tiny DOM builder. Strings become text nodes, so player names cannot inject HTML. */
@@ -15,13 +15,11 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
-const KIND = { module: 'Part', fault: 'Fault', patch: 'Patch', action: 'Action' };
-export const STATUS = { ok: 'working', faulty: 'faulty', shielded: 'patched', locked: 'armoured' };
 
 export function cardFace(card) {
   const main = card.kind === 'fault' || card.kind === 'patch' ? card.kind : card.color ?? card.action;
   return [
-    h('span', { class: 'kind' }, KIND[card.kind]),
+    h('span', { class: 'kind' }, t(`kind_${card.kind}`)),
     card.kind === 'module' && gear(),
     h('span', { class: 'art' }, icon(main)),
     h('span', { class: 'title' }, label(card)),
@@ -33,7 +31,7 @@ export function cardFace(card) {
 export const partFace = ({ module, attached }) => [
   gear(),
   icon(module.color),
-  h('span', { class: 'title' }, NAMES[module.color]),
+  h('span', { class: 'title' }, label(module)),
   h('span', { class: 'attached' }, attached.map((c) =>
     h('span', { class: `chip c-${c.color}` }, icon(c.kind)))),
 ];

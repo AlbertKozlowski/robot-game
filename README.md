@@ -1,7 +1,7 @@
 # Botch!
 
 A browser card game for 2–6 players (and bots), connected over WebRTC.
-Build a robot from four working parts before anyone else does. Full rules are in the game.
+Build a robot from four working parts before anyone else does. Full rules are in the game, which is available in English and Polish.
 
 **[▶ Play now](https://albertkozlowski.github.io/robot-game/)**
 
@@ -28,6 +28,7 @@ on any HTTPS host (such as GitHub Pages), create a room and send the link.
 - `src/net.js`: WebRTC rooms; the host's browser enforces the rules and sends each player only their own view
 - `src/main.js`, `src/art.js`, `style.css`: interface and artwork
 - `src/cards.js`, `src/rules.js`: card building blocks and the illustrated rules
+- `src/i18n.js`: all text in both languages, including the bots' comments
 - `src/sound.js`: sound effects, synthesized in the browser (no audio files)
 
 Connections are set up through the public PeerJS server. To use your own: `?peer=host:port`.

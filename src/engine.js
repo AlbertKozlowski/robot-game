@@ -32,7 +32,7 @@ export function shuffle(cards, rng = Math.random) {
 }
 
 export function newGame(names, rng = Math.random) {
-  if (names.length < 2 || names.length > MAX_PLAYERS) throw new Error('2–6 players are needed');
+  if (names.length < 2 || names.length > MAX_PLAYERS) throw new Error('err_players');
   const state = {
     players: names.map((name) => ({ name, hand: [], body: [] })),
     deck: shuffle(buildDeck(), rng),
@@ -44,7 +44,7 @@ export function newGame(names, rng = Math.random) {
     event: { seq: 0, type: 'start' }, // what just happened, for sounds and animations
   };
   for (const p of state.players) draw(state, p, HAND, rng);
-  note(state, `${state.players[state.turn].name} goes first.`);
+  note(state, 'log_start', { p: state.players[state.turn].name });
   return state;
 }
 
@@ -103,8 +103,9 @@ const sameMove = (a, b) => KEYS.every((k) => a[k] === b[k]);
 
 // ---- Mutations ----
 
-function note(state, text) {
-  state.log.push(text);
+/** Log entries are text keys with parameters; each client renders them in its own language. */
+export function note(state, key, params) {
+  state.log.push({ key, ...params });
   if (state.log.length > 60) state.log.shift();
 }
 
@@ -112,19 +113,13 @@ function emit(state, type, player, color) {
   state.event = { seq: state.event.seq + 1, type, player: state.players.indexOf(player), color };
 }
 
-const HIT_TEXT = {
-  fault: 'it breaks down!',
-  block: 'the patch takes the hit',
-  scrap: 'the part is scrapped!',
-};
-
 function draw(state, player, upTo, rng) {
   while (player.hand.length < upTo) {
     if (!state.deck.length) {
       if (!state.discard.length) return;
       state.deck = shuffle(state.discard, rng);
       state.discard = [];
-      note(state, 'The scrap pile is shuffled into a new deck.');
+      note(state, 'log_reshuffle');
     }
     player.hand.push(state.deck.pop());
   }
@@ -144,37 +139,37 @@ function hitWithFault(state, player, slot, fault) {
   return 'scrap';
 }
 
-/** Applies a move for player `me`. Throws an Error with a user-facing message if illegal. */
+/** Applies a move for player `me`. Throws an Error whose message is a text key if illegal. */
 export function applyMove(state, me, move, rng = Math.random) {
-  if (state.winner !== null) throw new Error('The game is already over');
-  if (state.turn !== me) throw new Error('It is not your turn');
-  if (!move || typeof move !== 'object') throw new Error('Invalid move');
+  if (state.winner !== null) throw new Error('err_over');
+  if (state.turn !== me) throw new Error('err_turn');
+  if (!move || typeof move !== 'object') throw new Error('err_move');
   const p = state.players[me];
   let turbo = false;
 
   if (move.type === 'discard') {
     const ids = Array.isArray(move.cardIds) ? [...new Set(move.cardIds)] : [];
     const cards = p.hand.filter((c) => ids.includes(c.id));
-    if (!cards.length || cards.length !== ids.length) throw new Error('Choose cards to swap');
+    if (!cards.length || cards.length !== ids.length) throw new Error('err_noSwap');
     p.hand = p.hand.filter((c) => !cards.includes(c));
     state.discard.push(...cards);
     emit(state, 'swap', p);
-    note(state, `${p.name} swaps cards (${cards.length}).`);
+    note(state, 'log_swap', { p: p.name, n: cards.length });
   } else if (move.type === 'play') {
     const card = p.hand.find((c) => c.id === move.cardId);
-    if (!card) throw new Error('You do not have that card');
+    if (!card) throw new Error('err_noCard');
     if (!movesForCard(state, me, card).some((m) => sameMove(m, move)))
-      throw new Error('That card cannot be played that way');
+      throw new Error('err_illegal');
     p.hand.splice(p.hand.indexOf(card), 1);
     turbo = playCard(state, p, card, move);
   } else {
-    throw new Error('Invalid move');
+    throw new Error('err_move');
   }
 
   const winner = state.players.findIndex((x) => healthyCount(x.body) >= GOAL);
   if (winner >= 0) {
     state.winner = winner;
-    note(state, `${state.players[winner].name} powers up their robot and wins!`);
+    note(state, 'log_win', { p: state.players[winner].name });
     return;
   }
   state.extra = turbo;
@@ -190,13 +185,13 @@ function playCard(state, p, card, move) {
   if (card.kind === 'module') {
     p.body.push({ module: card, attached: [] });
     emit(state, 'install', p, card.color);
-    note(state, `${p.name} installs ${label(card)}.`);
+    note(state, 'log_install', { p: p.name, part: card.color });
     return false;
   }
   if (card.kind === 'fault') {
     const result = hitWithFault(state, rival, slot, card);
     emit(state, result, rival, slot.module.color);
-    note(state, `${p.name} sabotages ${rival.name}'s ${label(slot.module)}: ${HIT_TEXT[result]}`);
+    note(state, 'log_fault', { p: p.name, rival: rival.name, part: slot.module.color, hit: result });
     return false;
   }
   if (card.kind === 'patch') {
@@ -204,12 +199,12 @@ function playCard(state, p, card, move) {
       state.discard.push(card, ...slot.attached);
       slot.attached = [];
       emit(state, 'repair', p, slot.module.color);
-      note(state, `${p.name} repairs ${label(slot.module)}.`);
+      note(state, 'log_repair', { p: p.name, part: slot.module.color });
     } else {
       slot.attached.push(card);
       emit(state, slotStatus(slot) === 'locked' ? 'lock' : 'patch', p, slot.module.color);
-      const how = slotStatus(slot) === 'locked' ? 'armours' : 'patches';
-      note(state, `${p.name} ${how} ${label(slot.module)}.`);
+      const how = slotStatus(slot) === 'locked' ? 'log_lock' : 'log_patch';
+      note(state, how, { p: p.name, part: slot.module.color });
     }
     return false;
   }
@@ -219,45 +214,31 @@ function playCard(state, p, card, move) {
     rival.body.splice(rival.body.indexOf(slot), 1);
     p.body.push(slot);
     emit(state, 'magnet', p, slot.module.color);
-    note(state, `${p.name} pulls ${label(slot.module)} away from ${rival.name}.`);
+    note(state, 'log_magnet', { p: p.name, rival: rival.name, part: slot.module.color });
   } else if (card.action === 'surge') {
     const source = p.body.find((s) => s.module.id === move.from);
     const result = hitWithFault(state, rival, slot, source.attached.pop());
     emit(state, result, rival, slot.module.color);
-    note(state, `${p.name} passes a fault to ${rival.name}'s ${label(slot.module)}: ${HIT_TEXT[result]}`);
+    note(state, 'log_surge', { p: p.name, rival: rival.name, part: slot.module.color, hit: result });
   } else if (card.action === 'scrapyard') {
     const i = state.discard.findIndex((c) => c.id === move.scrap);
     const [module] = state.discard.splice(i, 1);
     p.body.push({ module, attached: [] });
     emit(state, 'install', p, module.color);
-    note(state, `${p.name} salvages ${label(module)} from the scrap.`);
+    note(state, 'log_salvage', { p: p.name, part: module.color });
   } else if (card.action === 'storm') {
     for (const { body } of state.players)
       for (const s of body)
         if (slotStatus(s) === 'shielded') state.discard.push(s.attached.pop());
     emit(state, 'storm', p);
-    note(state, `${p.name} unleashes a storm: single patches are washed away!`);
+    note(state, 'log_storm', { p: p.name });
   } else {
     emit(state, 'turbo', p);
-    note(state, `${p.name} hits turbo and goes again.`);
+    note(state, 'log_turbo', { p: p.name });
     return true;
   }
   return false;
 }
-
-export const NAMES = {
-  drive: 'Drive',
-  power: 'Power',
-  sensors: 'Sensors',
-  cpu: 'Processor',
-  uni: 'Universal',
-  magnet: 'Magnet',
-  surge: 'Surge',
-  scrapyard: 'Scrapyard',
-  storm: 'Storm',
-  turbo: 'Turbo',
-};
-export const label = (card) => NAMES[card.color ?? card.action];
 
 /** What player `me` may see: opponents' hands and the deck are reduced to counts. */
 export function viewFor(state, me) {

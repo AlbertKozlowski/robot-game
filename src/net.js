@@ -1,13 +1,17 @@
 // WebRTC rooms over PeerJS. The host's browser is the authority: guests send
 // intents, the host validates them and sends every player their own view.
-import { applyMove, MAX_PLAYERS, newGame, viewFor } from './engine.js';
-import { chooseMove } from './bot.js';
+import { applyMove, MAX_PLAYERS, newGame, note, viewFor } from './engine.js';
+import { BOT_NAMES, chooseMove, pickComment } from './bot.js';
+import { commentCount } from './i18n.js';
 
-const PREFIX = 'botch-game-';
+const PREFIX = 'botch-game-v2-'; // change it when the messages change, so old pages cannot join;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOT_DELAY = 1300;
 const AWAY_DELAY = 8000; // a disconnected player gets this long before the bot moves for them
 
+const CHAT_CHANCE = 0.4; // how often a bot comments when it has a reason to
+const CHAT_GAP = 3; // moves between comments
+const NAG_DELAY = 25000; // a bot gets impatient after this long
 const PING_EVERY = 2000;
 const SILENCE_LIMIT = 10000;
 
@@ -25,7 +29,7 @@ function keepAlive(conn) {
 
 const randomCode = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => ALPHABET[b % 32]).join('');
-const cleanName = (s) => String(s ?? '').trim().slice(0, 16) || 'Player';
+const cleanName = (s) => String(s ?? '').replace(/\(bot\)/gi, '').trim().slice(0, 16) || 'Player';
 
 // Optional own signalling server: ?peer=host:port
 function peerOptions() {
@@ -36,11 +40,14 @@ function peerOptions() {
 }
 
 const ERRORS = {
-  'peer-unavailable': 'That room does not exist',
-  network: 'Cannot reach the room server',
-  'browser-incompatible': 'This browser does not support WebRTC',
+  'peer-unavailable': 'err_noRoom',
+  network: 'err_server',
+  'browser-incompatible': 'err_browser',
 };
-const describe = (e) => ERRORS[e.type] ?? `Connection error (${e.type ?? e.message})`;
+const describe = (e) => ERRORS[e.type] ?? { key: 'err_connection', type: e.type ?? e.message };
+
+// Errors carry a text key or { key, ...params } for the interface to translate.
+const failure = (text) => Object.assign(new Error('Connection failed'), { text });
 
 function openPeer(id) {
   return new Promise((resolve, reject) => {
@@ -48,7 +55,7 @@ function openPeer(id) {
     peer.once('open', () => resolve(peer));
     peer.once('error', (e) => {
       peer.destroy();
-      reject(Object.assign(new Error(describe(e)), { type: e.type }));
+      reject(Object.assign(failure(describe(e)), { type: e.type }));
     });
   });
 }
@@ -61,6 +68,9 @@ export class HostRoom {
     this.onError = onError;
     this.state = null;
     this.timer = null;
+    this.speech = null; // last bot comment: { id, player, mood, line }
+    this.quietMoves = 0;
+    this.naggedAt = -1; // event during which a bot already complained
   }
 
   async open() {
@@ -115,8 +125,8 @@ export class HostRoom {
       old?.close();
       return seat;
     }
-    const refusal = !token ? 'Invalid request'
-      : this.state ? 'The game has already started' : this.seats.length >= MAX_PLAYERS ? 'The room is full' : null;
+    const refusal = !token ? 'err_request'
+      : this.state ? 'err_started' : this.seats.length >= MAX_PLAYERS ? 'err_full' : null;
     if (refusal) {
       conn.send({ t: 'refused', text: refusal });
       setTimeout(() => conn.close(), 500);
@@ -135,14 +145,16 @@ export class HostRoom {
 
   addBot() {
     if (this.state || this.seats.length >= MAX_PLAYERS) return;
-    this.seats.push({ name: this.uniqueName('Bot'), bot: true, online: true });
+    const free = BOT_NAMES.map((n) => `${n} (bot)`).filter((n) => !this.seats.some((s) => s.name === n));
+    const name = free[Math.floor(Math.random() * free.length)];
+    this.seats.push({ name, bot: true, online: true });
     this.broadcast();
   }
 
   removeSeat(i) {
     if (this.state || i < 1) return;
     const [seat] = this.seats.splice(i, 1);
-    seat?.conn?.send({ t: 'refused', text: 'The host removed you from the room' });
+    seat?.conn?.send({ t: 'refused', text: 'err_removed' });
     const conn = seat?.conn;
     if (conn) setTimeout(() => conn.close(), 500);
     this.broadcast();
@@ -151,6 +163,9 @@ export class HostRoom {
   start() {
     if (this.seats.length < 2) return;
     this.state = newGame(this.seats.map((s) => s.name));
+    this.speech = null;
+    this.quietMoves = 0;
+    this.naggedAt = -1;
     this.broadcast();
   }
 
@@ -173,13 +188,42 @@ export class HostRoom {
       else this.seats[i].conn?.send({ t: 'error', text: e.message });
       return;
     }
+    this.maybeComment(i);
+    this.broadcast();
+  }
+
+  bots() {
+    return this.seats.flatMap((s, i) => (s.bot ? [i] : []));
+  }
+
+  maybeComment(actor) {
+    this.quietMoves++;
+    const comment = pickComment(this.state, actor, this.bots());
+    if (!comment) return;
+    const over = this.state.winner !== null;
+    if (over || (this.quietMoves >= CHAT_GAP && Math.random() < CHAT_CHANCE)) this.say(comment);
+  }
+
+  say({ player, mood }) {
+    const count = commentCount(mood);
+    let line = Math.floor(Math.random() * count);
+    if (this.speech?.mood === mood && this.speech.line === line) line = (line + 1) % count;
+    this.speech = { id: (this.speech?.id ?? 0) + 1, player, mood, line };
+    this.quietMoves = 0;
+    note(this.state, 'say', { p: this.seats[player].name, mood, line });
+  }
+
+  nag() {
+    const bots = this.bots();
+    this.naggedAt = this.state.event.seq;
+    this.say({ player: bots[Math.floor(Math.random() * bots.length)], mood: 'nag' });
     this.broadcast();
   }
 
   broadcast() {
     const seats = this.seats.map(({ name, bot, online }) => ({ name, bot: !!bot, online }));
     this.seats.forEach((seat, i) => {
-      const update = { code: this.code, seats, view: this.state && viewFor(this.state, i) };
+      const update = { code: this.code, seats, speech: this.speech, view: this.state && viewFor(this.state, i) };
       if (i === 0) this.onUpdate({ ...update, isHost: true });
       else if (seat.conn?.open) seat.conn.send({ t: 'update', update });
     });
@@ -191,7 +235,11 @@ export class HostRoom {
     if (!this.state || this.state.winner !== null) return;
     const i = this.state.turn;
     const seat = this.seats[i];
-    if (seat.online && !seat.bot) return;
+    if (seat.online && !seat.bot) {
+      if (this.bots().length && this.naggedAt !== this.state.event.seq)
+        this.timer = setTimeout(() => this.nag(), NAG_DELAY);
+      return;
+    }
     this.timer = setTimeout(
       () => this.play(i, chooseMove(this.state, i)),
       seat.bot ? BOT_DELAY : AWAY_DELAY,
@@ -226,10 +274,10 @@ export class GuestRoom {
       const fail = (text) => {
         clearTimeout(timer);
         this.peer.off('error', onPeerError);
-        reject(new Error(text));
+        reject(failure(text));
       };
       const onPeerError = (e) => fail(describe(e));
-      const timer = setTimeout(() => fail('Could not connect to the host'), 15000);
+      const timer = setTimeout(() => fail('err_host'), 15000);
       this.peer.on('error', onPeerError);
       conn.on('open', () => {
         keepAlive(conn);
@@ -257,7 +305,7 @@ export class GuestRoom {
     if (this.done || this.retrying) return;
     this.retrying = true;
     for (let i = 0; i < 5 && !this.done; i++) {
-      this.onError('Connection lost, retrying…');
+      this.onError('err_retrying');
       await new Promise((r) => setTimeout(r, 2000));
       try {
         await this.connect();
@@ -265,12 +313,12 @@ export class GuestRoom {
         return;
       } catch { /* next attempt */ }
     }
-    if (!this.done) this.onClosed('The host left the game');
+    if (!this.done) this.onClosed('err_hostLeft');
   }
 
   send(move) {
     if (this.conn?.open) this.conn.send({ t: 'move', move });
-    else this.onError('Not connected to the host');
+    else this.onError('err_noHost');
   }
 
   close() {

@@ -1,7 +1,8 @@
 // The illustrated rules, built from the same cards and parts as the game itself.
-import { label, slotStatus } from './engine.js';
+import { slotStatus } from './engine.js';
+import { label, t } from './i18n.js';
 import { icon, silhouette } from './art.js';
-import { bayStyle, cardFace, h, partFace, STATUS } from './cards.js';
+import { bayStyle, cardFace, h, partFace } from './cards.js';
 
 const dialog = document.getElementById('rules');
 
@@ -10,28 +11,28 @@ const fault = (color) => ({ kind: 'fault', color });
 const patch = (color) => ({ kind: 'patch', color });
 const action = (name) => ({ kind: 'action', action: name });
 
-const KIND_NAME = { module: 'part', fault: 'fault', patch: 'patch', action: 'action' };
 const picture = (c) => h('div', {
-  class: `card k-${c.kind} c-${c.color ?? 'action'}`, role: 'img', 'aria-label': `${label(c)} ${KIND_NAME[c.kind]} card`,
+  class: `card k-${c.kind} c-${c.color ?? 'action'}`, role: 'img', 'aria-label': `${t(`kind_${c.kind}`)}: ${label(c)}`,
 }, cardFace(c));
 
 function part(color, attached = [], style = null) {
   const slot = { module: module(color), attached };
   const status = slotStatus(slot);
   return h('div', {
-    class: `slot part c-${color} s-${status}`, style, role: 'img', 'aria-label': `${label(slot.module)}, ${STATUS[status]}`,
+    class: `slot part c-${color} s-${status}`, style, role: 'img', 'aria-label': `${label(slot.module)}, ${t(`status_${status}`)}`,
   }, partFace(slot));
 }
 
 const scrapped = () =>
-  h('div', { class: 'scrapped', role: 'img', 'aria-label': 'scrap pile' }, icon('scrapyard'));
+  h('div', { class: 'scrapped', role: 'img', 'aria-label': t('r_scrapPile') }, icon('scrapyard'));
 
-const combo = (before, card, after, title, text) => h('li', { class: 'tile' },
-  h('div', { class: 'sum' }, before, '+', picture(card), '=', after),
-  h('p', {}, h('b', {}, title), ' ', text));
+/** A sentence that starts with a bold phrase; the text is stored as [bold, rest]. */
+const lead = (key) => h('p', {}, h('b', {}, t(key)[0]), ' ', t(key)[1]);
 
-const kindTile = (card, title, text) => h('div', { class: 'tile' }, picture(card),
-  h('p', {}, h('b', {}, title), ' ', text));
+const combo = (before, card, after, key) => h('li', { class: 'tile' },
+  h('div', { class: 'sum' }, before, '+', picture(card), '=', after), lead(key));
+
+const kindTile = (card, key) => h('div', { class: 'tile' }, picture(card), lead(key));
 
 function content() {
   const c = 'cpu';
@@ -43,65 +44,60 @@ function content() {
         part('power', [], bayStyle('power')),
         part('drive', [patch('drive'), patch('uni')], bayStyle('drive')))),
       h('div', {},
-        h('h3', {}, 'Build a robot with four working parts'),
-        h('p', {}, 'The first player to do it wins. Every part must be a different type, and any four of the five types will do.'),
-        h('p', {}, 'Patched and armoured parts count as working. Faulty parts do not.'))),
+        h('h3', {}, t('r_goal')),
+        h('p', {}, t('r_goal1')),
+        h('p', {}, t('r_goal2')))),
 
     h('section', {},
-      h('h3', {}, 'On your turn'),
+      h('h3', {}, t('r_turn')),
       h('div', { class: 'turn' },
         h('div', { class: 'tile' }, h('div', { class: 'fan' }, picture(module('drive'))),
-          h('p', {}, h('b', {}, 'Play one card.'), ' Drag it to its target, or click the card and then the target.')),
-        h('span', { class: 'joint' }, 'or'),
+          lead('r_play')),
+        h('span', { class: 'joint' }, t('r_or')),
         h('div', { class: 'tile' },
           h('div', { class: 'fan' }, picture(fault('power')), picture(patch('sensors'))),
-          h('p', {}, h('b', {}, 'Swap cards.'), ' Discard one or more cards you do not want.')),
-        h('span', { class: 'joint' }, 'then'),
+          lead('r_swap')),
+        h('span', { class: 'joint' }, t('r_then')),
         h('div', { class: 'tile' },
           h('div', { class: 'fan' }, picture(module('cpu')), picture(action('turbo')), picture(patch('power'))),
-          h('p', {}, h('b', {}, 'Draw back to three.'), ' This happens by itself, and the next player goes.')))),
+          lead('r_draw')))),
 
     h('section', {},
-      h('h3', {}, 'The cards'),
+      h('h3', {}, t('r_cards')),
       h('div', { class: 'kinds' },
-        kindTile(module('sensors'), 'Parts', 'go on your own robot. Look for the gear in the corner.'),
-        kindTile(fault('sensors'), 'Faults', 'go on opponents’ parts to break them.'),
-        kindTile(patch('sensors'), 'Patches', 'go on your own parts to repair or protect them.'))),
+        kindTile(module('sensors'), 'r_parts'),
+        kindTile(fault('sensors'), 'r_faults'),
+        kindTile(patch('sensors'), 'r_patches'))),
 
     h('section', {},
-      h('h3', {}, 'What faults and patches do'),
+      h('h3', {}, t('r_effects')),
       h('ul', { class: 'combos' },
-        combo(part(c), fault(c), part(c, [fault(c)]), 'Broken.', 'The part stops counting until it is repaired.'),
-        combo(part(c, [fault(c)]), fault(c), scrapped(), 'Scrapped.', 'A second fault destroys the part.'),
-        combo(part(c, [fault(c)]), patch(c), part(c), 'Repaired.', 'The patch removes the fault, and both are discarded.'),
-        combo(part(c), patch(c), part(c, [patch(c)]), 'Patched.', 'The part is protected from one fault.'),
-        combo(part(c, [patch(c)]), fault(c), part(c), 'Blocked.', 'The patch takes the hit, and both are discarded.'),
-        combo(part(c, [patch(c)]), patch(c), part(c, [patch(c), patch(c)]), 'Armoured.', 'Nothing can break or steal this part any more.'))),
+        combo(part(c), fault(c), part(c, [fault(c)]), 'r_broken'),
+        combo(part(c, [fault(c)]), fault(c), scrapped(), 'r_scrapped'),
+        combo(part(c, [fault(c)]), patch(c), part(c), 'r_repaired'),
+        combo(part(c), patch(c), part(c, [patch(c)]), 'r_patched'),
+        combo(part(c, [patch(c)]), fault(c), part(c), 'r_blocked'),
+        combo(part(c, [patch(c)]), patch(c), part(c, [patch(c), patch(c)]), 'r_armoured'))),
 
     h('section', {},
-      h('h3', {}, 'Colours must match'),
-      h('p', {}, 'A fault or patch only works on a part of its own colour. Universal cards are the exception: they work on every colour, and every colour works on a Universal part.'),
+      h('h3', {}, t('r_colours')),
+      h('p', {}, t('r_coloursText')),
       h('div', { class: 'match' },
         h('div', { class: 'sum' }, picture(fault('uni')), '→', part('drive')),
         h('div', { class: 'sum' }, picture(patch('power')), '→', part('uni')))),
 
     h('section', {},
-      h('h3', {}, 'Action cards'),
-      h('div', { class: 'actions' }, [
-        ['magnet', 'Take a part you do not have from an opponent, along with any fault or patch on it. Armoured parts are safe.'],
-        ['surge', 'Move a fault from your own part to an opponent’s matching part. It works like playing a fault there.'],
-        ['scrapyard', 'Take any part you do not have from the scrap pile and put it on your robot.'],
-        ['storm', 'Every part with a single patch loses it, on all robots, including yours. Armour holds.'],
-        ['turbo', 'Draw up to four cards, then take another turn straight away.'],
-      ].map(([name, text]) => h('div', { class: 'tile' }, picture(action(name)),
-        h('p', {}, h('b', {}, `${label(action(name))}.`), ' ', text))))),
+      h('h3', {}, t('r_actions')),
+      h('div', { class: 'actions' }, ['magnet', 'surge', 'scrapyard', 'storm', 'turbo'].map((name) =>
+        h('div', { class: 'tile' }, picture(action(name)),
+          h('p', {}, h('b', {}, `${t(name)}.`), ' ', t(`r_${name}`)))))),
   ];
 }
 
 export function openRules() {
   dialog.replaceChildren(
-    h('div', { class: 'rules-head' }, h('h2', { id: 'rules-title' }, 'How to play'),
-      h('button', { class: 'primary', onclick: () => dialog.close() }, 'Close')),
+    h('div', { class: 'rules-head' }, h('h2', { id: 'rules-title' }, t('r_title')),
+      h('button', { class: 'primary', onclick: () => dialog.close() }, t('close'))),
     h('div', { class: 'rules-body' }, content()));
   dialog.showModal();
   dialog.scrollTop = 0;
