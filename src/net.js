@@ -4,7 +4,9 @@ import { applyMove, MAX_PLAYERS, newGame, note, viewFor } from './engine.js';
 import { BOT_NAMES, chooseMove, pickComment } from './bot.js';
 import { commentCount } from './i18n.js';
 
-const PREFIX = 'botch-game-v2-'; // change it when the messages change, so old pages cannot join;
+// Change it when the messages change, so old pages cannot join. TVs with an older version of the
+// TV app keep using the old prefix, so once that app is released, prefer compatible changes.
+const PREFIX = 'botch-game-v2-';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOT_DELAY = 1300;
 const AWAY_DELAY = 8000; // a disconnected player gets this long before the bot moves for them
@@ -52,18 +54,24 @@ const failure = (text) => Object.assign(new Error('Connection failed'), { text }
 function openPeer(id) {
   return new Promise((resolve, reject) => {
     const peer = id ? new Peer(id, peerOptions()) : new Peer(peerOptions());
-    peer.once('open', () => resolve(peer));
-    peer.once('error', (e) => {
+    const fail = (e) => {
       peer.destroy();
       reject(Object.assign(failure(describe(e)), { type: e.type }));
+    };
+    peer.once('error', fail);
+    peer.once('open', () => {
+      peer.off('error', fail); // later errors must not end a running game
+      resolve(peer);
     });
   });
 }
 
-/** Both room classes call onUpdate({ code, isHost, seats, view }) and onError(text). */
+/** Both room classes call onUpdate({ code, isHost, tv, seats, view }) and onError(text).
+ * With `tv` the host has no seat: it shows the public table and everybody plays on a phone. */
 export class HostRoom {
-  constructor({ name, onUpdate, onError }) {
-    this.seats = [{ name: cleanName(name), online: true }];
+  constructor({ name, tv = false, onUpdate, onError }) {
+    this.tv = tv;
+    this.seats = tv ? [] : [{ name: cleanName(name), local: true, online: true }];
     this.onUpdate = onUpdate;
     this.onError = onError;
     this.state = null;
@@ -125,6 +133,10 @@ export class HostRoom {
       old?.close();
       return seat;
     }
+    // A phone that scanned the code again has a new tab and token: match it by name instead.
+    const asked = cleanName(msg.name);
+    seat = token && this.tv && this.state && this.seats.find((s) => !s.bot && !s.online && s.asked === asked);
+    if (seat) return Object.assign(seat, { token, conn, online: true });
     const refusal = !token ? 'err_request'
       : this.state ? 'err_started' : this.seats.length >= MAX_PLAYERS ? 'err_full' : null;
     if (refusal) {
@@ -132,7 +144,7 @@ export class HostRoom {
       setTimeout(() => conn.close(), 500);
       return null;
     }
-    seat = { name: this.uniqueName(cleanName(msg.name)), token, conn, online: true };
+    seat = { name: this.uniqueName(asked), asked, token, conn, online: true };
     this.seats.push(seat);
     return seat;
   }
@@ -152,7 +164,7 @@ export class HostRoom {
   }
 
   removeSeat(i) {
-    if (this.state || i < 1) return;
+    if (this.state || !this.seats[i] || this.seats[i].local) return;
     const [seat] = this.seats.splice(i, 1);
     seat?.conn?.send({ t: 'refused', text: 'err_removed' });
     const conn = seat?.conn;
@@ -184,7 +196,7 @@ export class HostRoom {
     try {
       applyMove(this.state, i, move);
     } catch (e) {
-      if (i === 0) this.onError(e.message);
+      if (this.seats[i].local) this.onError(e.message);
       else this.seats[i].conn?.send({ t: 'error', text: e.message });
       return;
     }
@@ -222,11 +234,13 @@ export class HostRoom {
 
   broadcast() {
     const seats = this.seats.map(({ name, bot, online }) => ({ name, bot: !!bot, online }));
+    const updateFor = (i) =>
+      ({ code: this.code, tv: this.tv, seats, speech: this.speech, view: this.state && viewFor(this.state, i) });
     this.seats.forEach((seat, i) => {
-      const update = { code: this.code, seats, speech: this.speech, view: this.state && viewFor(this.state, i) };
-      if (i === 0) this.onUpdate({ ...update, isHost: true });
-      else if (seat.conn?.open) seat.conn.send({ t: 'update', update });
+      if (seat.local) this.onUpdate({ ...updateFor(i), isHost: true });
+      else if (seat.conn?.open) seat.conn.send({ t: 'update', update: updateFor(i) });
     });
+    if (this.tv) this.onUpdate({ ...updateFor(null), isHost: true });
     this.scheduleBot();
   }
 
@@ -263,7 +277,9 @@ export class GuestRoom {
 
   async open() {
     this.peer = await openPeer();
-    this.peer.on('disconnected', () => !this.peer.destroyed && this.peer.reconnect());
+    this.peer.on('disconnected', () => {
+      setTimeout(() => !this.peer.destroyed && this.peer.disconnected && this.peer.reconnect(), 2000);
+    });
     await this.connect();
   }
 

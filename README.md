@@ -21,6 +21,11 @@ Build a robot from four working parts before anyone else does. Full rules are in
 The game is plain static files with no build step. To play over the internet, put the folder
 on any HTTPS host (such as GitHub Pages), create a room and send the link.
 
+## On an LG TV
+
+`tv/` is a separate app for LG webOS TVs. The TV shows the table and a QR code; everybody plays
+from their phone, and the TV never shows anyone's cards. See [tv/README.md](tv/README.md).
+
 ## How it works
 
 - `src/engine.js`: rules, no DOM or network

@@ -102,6 +102,14 @@ test('view hides rival hands and the deck', () => {
   for (const c of [...s.players[1].hand, ...s.deck]) assert.ok(!json.includes(`"${c.id}"`));
 });
 
+test('the public table for a TV shows no hands at all', () => {
+  const s = newGame(['A', 'B'], seeded(3));
+  const view = viewFor(s, null);
+  assert.deepEqual(view.hand, []);
+  const json = JSON.stringify(view);
+  for (const c of [...s.players.flatMap((p) => p.hand), ...s.deck]) assert.ok(!json.includes(`"${c.id}"`));
+});
+
 test('bots finish 300 games and no card is lost or duplicated', () => {
   const total = buildDeck().length;
   const lengths = [];

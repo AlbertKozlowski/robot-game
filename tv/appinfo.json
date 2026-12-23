@@ -1,0 +1,17 @@
+{
+  "id": "com.albertkozlowski.app.botch",
+  "version": "1.0.0",
+  "vendor": "Albert Kozlowski",
+  "type": "web",
+  "main": "index.html",
+  "title": "Botch!",
+  "appDescription": "Robot-building card game played with your phones",
+  "icon": "icon80.png",
+  "largeIcon": "icon130.png",
+  "splashBackground": "splash.png",
+  "splashColor": "#20262b",
+  "iconColor": "#20262b",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}

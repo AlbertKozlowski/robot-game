@@ -240,7 +240,8 @@ function playCard(state, p, card, move) {
   return false;
 }
 
-/** What player `me` may see: opponents' hands and the deck are reduced to counts. */
+/** What player `me` may see: opponents' hands and the deck are reduced to counts.
+ * With `me` null it is the public table, for a TV that everybody can see. */
 export function viewFor(state, me) {
   return {
     me,
@@ -252,7 +253,7 @@ export function viewFor(state, me) {
     deckCount: state.deck.length,
     discard: state.discard.filter((c) => c.kind === 'module'),
     discardCount: state.discard.length,
-    hand: state.players[me].hand,
+    hand: me === null ? [] : state.players[me].hand,
     players: state.players.map(({ name, body, hand }) => ({ name, body, handCount: hand.length })),
   };
 }

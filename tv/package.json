@@ -1,0 +1,19 @@
+{
+  "name": "botch-tv",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "npm run build && python3 -m http.server 8081 --directory dist",
+    "package": "npm run build && ares-package dist --outdir release",
+    "tv:install": "npm run package && ares-install release/com.albertkozlowski.app.botch_${npm_package_version}_all.ipk",
+    "tv:launch": "ares-launch com.albertkozlowski.app.botch",
+    "tv:inspect": "ares-inspect --app com.albertkozlowski.app.botch --open"
+  },
+  "devDependencies": {
+    "@webos-tools/cli": "^3.2.6",
+    "esbuild": "^0.28.2",
+    "qrcode-generator": "^2.0.4"
+  }
+}

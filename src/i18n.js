@@ -32,6 +32,14 @@ export const STRINGS = {
     swapCards: 'Swap cards', turboAgain: 'Turbo! Go again.', yourTurn: 'Your turn. Choose a card.',
     cannotPlay: 'This card cannot be played right now.', play: 'Play',
 
+    waitingForTv: 'You are in! Start the game with the TV remote.', tvCanRestart: 'Start another game with the TV remote.',
+    tv_scan: 'Scan to join', tv_or: 'or open {url} and enter the code', tv_players: 'Players ({n}/6)',
+    tv_empty: 'Scan the code with your phone. Your cards will appear there.',
+    tv_need: 'You need at least 2 players. Bots count too.', tv_ready: 'Everyone here? Press Start game.',
+    tv_removeBot: 'Remove a bot', tv_menu: 'Menu', tv_resume: 'Back to the game', tv_end: 'End this game',
+    tv_retry: 'Try again', tv_exit: 'Exit', tv_noInternet: 'Check that the TV is connected to the internet.',
+    tv_rejoin: 'Lost connection? Scan again and use the same name.',
+
     err_players: '2–6 players are needed', err_over: 'The game is already over', err_turn: 'It is not your turn',
     err_move: 'Invalid move', err_noSwap: 'Choose cards to swap', err_noCard: 'You do not have that card',
     err_illegal: 'That card cannot be played that way', err_name: 'Enter your name',
@@ -156,6 +164,14 @@ export const STRINGS = {
     selectDiscard: 'Zaznacz karty, które chcesz odrzucić.', swapN: 'Wymień ({n})', cancel: 'Anuluj',
     swapCards: 'Wymień karty', turboAgain: 'Turbo! Zagraj jeszcze raz.', yourTurn: 'Twoja tura. Wybierz kartę.',
     cannotPlay: 'Tej karty nie da się teraz zagrać.', play: 'Zagraj',
+
+    waitingForTv: 'Jesteś w grze! Rozpocznij ją pilotem telewizora.', tvCanRestart: 'Kolejną grę zaczniesz pilotem telewizora.',
+    tv_scan: 'Zeskanuj, aby dołączyć', tv_or: 'albo otwórz {url} i wpisz kod', tv_players: 'Gracze ({n}/6)',
+    tv_empty: 'Zeskanuj kod telefonem. Tam pojawią się Twoje karty.',
+    tv_need: 'Potrzeba co najmniej 2 graczy. Boty też się liczą.', tv_ready: 'Są już wszyscy? Naciśnij Rozpocznij grę.',
+    tv_removeBot: 'Usuń bota', tv_menu: 'Menu', tv_resume: 'Wróć do gry', tv_end: 'Zakończ tę grę',
+    tv_retry: 'Spróbuj ponownie', tv_exit: 'Wyjdź', tv_noInternet: 'Sprawdź, czy telewizor ma połączenie z internetem.',
+    tv_rejoin: 'Utracono połączenie? Zeskanuj kod ponownie i podaj to samo imię.',
 
     err_players: 'Potrzeba 2–6 graczy', err_over: 'Gra już się skończyła', err_turn: 'To nie Twoja tura',
     err_move: 'Nieprawidłowy ruch', err_noSwap: 'Wybierz karty do wymiany', err_noCard: 'Nie masz tej karty',

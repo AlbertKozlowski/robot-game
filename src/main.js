@@ -11,7 +11,7 @@ const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
 
 let room = null;
-let data = null; // last { code, isHost, seats, view }
+let data = null; // last { code, isHost, tv, seats, view }
 let busy = false;
 let ui = {}; // { card, from, swap:Set|null }
 let bubble = null; // bot comment currently shown: { id, player, mood, line }
@@ -38,6 +38,8 @@ const roomFromUrl = () => location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9
 function leave(message) {
   room?.close();
   room = data = null;
+  wakeLock?.release();
+  wakeLock = null;
   ui = {};
   busy = false;
   history.replaceState(null, '', location.pathname + location.search);
@@ -61,6 +63,7 @@ async function enter(name, code) {
       data = update;
       // Keep the selected card when only a comment or a connection changed.
       if (before?.event.seq !== update.view?.event.seq) ui = {};
+      keepAwake();
       showComment(update);
       fx = react(before, update.view);
       render();
@@ -85,7 +88,7 @@ function showComment({ speech, view }) {
   if (!view || !speech) bubble = null;
   else if (speech.id !== bubble?.id) {
     bubble = { ...speech, visible: true };
-    playSound('chat', 0.3);
+    if (!data.tv) playSound('chat', 0.3);
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => {
       if (bubble) bubble.visible = false;
@@ -101,14 +104,25 @@ function react(before, now) {
   const { event } = now;
   const fresh = before ? before.event.seq !== event.seq : event.type === 'start';
   if (!fresh) return null;
-  playSound(event.type);
+  if (!data.tv) playSound(event.type); // the TV plays the sounds of the table
   if (now.winner !== null) {
     playSound(now.winner === now.me ? 'win' : 'lose', 0.7);
-    playSound('fireworks', 1);
+    if (!data.tv) playSound('fireworks', 1);
   }
   else if (now.turn === now.me && before?.turn !== now.me) playSound('turn', 0.55);
   return event;
 }
+
+// A locked phone drops its connection, so keep the screen on while in a room.
+let wakeLock = null;
+async function keepAwake() {
+  if (!data || document.hidden || !navigator.wakeLock || (wakeLock && !wakeLock.released)) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    if (!data) wakeLock.release();
+  } catch { /* not allowed, for example in battery saver */ }
+}
+document.addEventListener('visibilitychange', keepAwake);
 
 // ---- Screens ----
 
@@ -157,7 +171,7 @@ function lobbyScreen() {
     h('h1', {}, t('room'), ' ', h('span', { class: 'code' }, data.code)),
     h('button', { onclick: copy }, t('copyLink')),
     h('ul', { class: 'seats' }, data.seats.map((s, i) => h('li', {},
-      h('span', {}, s.name, i === 0 ? ` ${t('isHost')}` : ''),
+      h('span', {}, s.name, i === 0 && !data.tv ? ` ${t('isHost')}` : ''),
       data.isHost && i > 0 &&
         h('button', { onclick: () => room.removeSeat(i), 'aria-label': t('removeName', { name: s.name }) }, t('remove'))))),
     data.isHost
@@ -165,7 +179,7 @@ function lobbyScreen() {
         h('button', { onclick: () => room.addBot(), disabled: data.seats.length >= 6 }, t('addBot')),
         h('button', { class: 'primary', onclick: () => room.start(), disabled: data.seats.length < 2 },
           t('startGame')))
-      : h('p', {}, t('waitingForHost')),
+      : h('p', {}, t(data.tv ? 'waitingForTv' : 'waitingForHost')),
     languagePicker(),
     h('div', { class: 'row' }, rulesButton(), h('button', { onclick: () => leave() }, t('leave'))))];
 }
@@ -210,7 +224,7 @@ const winButtons = () => (data.isHost
   ? h('span', { class: 'row' },
     h('button', { class: 'primary', onclick: () => room.start() }, t('playAgain')),
     h('button', { onclick: () => room.toLobby() }, t('backToRoom')))
-  : h('span', {}, t('hostCanRestart')));
+  : h('span', {}, t(data.tv ? 'tvCanRestart' : 'hostCanRestart')));
 
 // Firework positions (% of the screen) and start delays in seconds
 const BURSTS = [
