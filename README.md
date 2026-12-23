@@ -3,6 +3,16 @@
 A browser card game for 2–6 players (and bots), connected over WebRTC.
 Build a robot from four working parts before anyone else does. Full rules are in the game.
 
+**[▶ Play now](https://albertkozlowski.github.io/robot-game/)**
+
+![A game in progress: three robots being built, with a Power part ready to install](docs/game.png)
+
+## Screenshots
+
+| Illustrated rules | On a phone |
+| --- | --- |
+| <img src="docs/rules.png" width="480" alt="The How to play guide, with pictures of the cards and what they do"> | <img src="docs/mobile.png" width="260" alt="The game on a phone-sized screen"> |
+
 ## Running
 
     npm start        # http://localhost:8080
