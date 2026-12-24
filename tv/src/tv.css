@@ -2,8 +2,9 @@
    color-mix(), aspect-ratio, inset and container queries. */
 :root { --bg: #20262b; --panel: #2c343a; --line: #48545c; --text: #f2efe8; --muted: #b4bdc2; --accent: #ffd166; --ink: #1b2024; }
 * { box-sizing: border-box; }
-html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
-body { background: var(--bg); color: var(--text); font: 30px/1.35 "LG Smart UI", system-ui, sans-serif; }
+html { height: 100%; overflow: hidden; background: var(--bg); }
+/* main.js scales the body to the window; being transformed, it also contains the fixed layers. */
+body { position: absolute; top: 0; left: 0; margin: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; background: var(--bg); color: var(--text); font: 30px/1.35 "LG Smart UI", system-ui, sans-serif; }
 #app { position: relative; width: 1920px; height: 1080px; padding: 40px 64px; }
 h1, h2, p, ul, ol { margin: 0; padding: 0; list-style: none; }
 h1 { font-size: 96px; line-height: 1; }

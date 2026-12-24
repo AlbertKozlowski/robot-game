@@ -233,6 +233,14 @@ function winScreen() {
 
 // ---- Start ----
 
+/** The layout is always 1920x1080. A TV's web browser has a smaller window, so scale to fit it. */
+function fitWindow() {
+  const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const left = (innerWidth - 1920 * scale) / 2;
+  const top = (innerHeight - 1080 * scale) / 2;
+  document.body.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
+}
+
 function back() {
   if (!data?.view) platformBack(); // the entry screen
   else if (menu) closeMenu();
@@ -240,6 +248,8 @@ function back() {
   else openMenu();
 }
 
+addEventListener('resize', fitWindow);
+fitWindow();
 addEventListener('pagehide', () => room?.close());
 listenToRemote(back);
 holdScreensaver(() => !document.hidden && !!data?.view && Date.now() - lastMove < IDLE_LIMIT);
