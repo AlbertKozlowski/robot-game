@@ -66,6 +66,20 @@ function openPeer(id) {
   });
 }
 
+// Kept on the device, so that bots do not start over in every new room or after a reload.
+function loadUsedLines() {
+  try {
+    return { ...JSON.parse(localStorage.getItem('usedLines')) };
+  } catch {
+    return {};
+  }
+}
+function saveUsedLines(lines) {
+  try {
+    localStorage.setItem('usedLines', JSON.stringify(lines));
+  } catch { /* storage is blocked or full: bots remember only within this room */ }
+}
+
 /** Both room classes call onUpdate({ code, isHost, tv, seats, view }) and onError(text).
  * With `tv` the host has no seat: it shows the public table and everybody plays on a phone. */
 export class HostRoom {
@@ -77,8 +91,7 @@ export class HostRoom {
     this.state = null;
     this.timer = null;
     this.speech = null; // last bot comment: { id, player, mood, line }
-    this.unsaid = {}; // per mood: lines not used yet
-    this.said = {}; // per mood: the last line used
+    this.usedLines = loadUsedLines(); // per mood: comments already made, oldest first
     this.quietMoves = 0;
     this.naggedAt = -1; // event during which a bot already complained
   }
@@ -219,12 +232,17 @@ export class HostRoom {
   }
 
   say({ player, mood }) {
-    // Go through every line of a mood before any of them comes back, also across games.
-    if (!this.unsaid[mood]?.length) this.unsaid[mood] = Array.from({ length: commentCount(mood) }, (_, i) => i);
-    const choices = this.unsaid[mood].filter((i) => i !== this.said[mood]);
+    // Go through every line of a mood before any of them comes back.
+    const all = Array.from({ length: commentCount(mood) }, (_, i) => i);
+    let used = Array.isArray(this.usedLines[mood]) ? this.usedLines[mood] : [];
+    let choices = all.filter((i) => !used.includes(i));
+    if (!choices.length) {
+      choices = all.filter((i) => i !== used.at(-1));
+      used = [];
+    }
     const line = choices[Math.floor(Math.random() * choices.length)];
-    this.unsaid[mood] = this.unsaid[mood].filter((i) => i !== line);
-    this.said[mood] = line;
+    this.usedLines[mood] = [...used, line];
+    saveUsedLines(this.usedLines);
     this.speech = { id: (this.speech?.id ?? 0) + 1, player, mood, line };
     this.quietMoves = 0;
     note(this.state, 'say', { p: this.seats[player].name, mood, line });
