@@ -119,7 +119,8 @@ form .row { flex-wrap: nowrap; }
 .lang [aria-pressed='true'] { border-color: var(--accent); opacity: 1; }
 .flag { width: 45px; height: 27px; border-radius: 3px; }
 .robot { position: relative; }
-.bubble { position: absolute; z-index: 3; top: 62px; left: 12px; max-width: min(250px, calc(100% - 24px)); padding: 9px 13px; background: #fffaf0; color: var(--ink); border-radius: 14px 14px 14px 3px; box-shadow: 0 5px 16px rgb(0 0 0 / .5); font-size: .95rem; line-height: 1.3; pointer-events: none; animation: pop .3s ease-out; }
+.bubble { position: absolute; z-index: 3; top: 62px; left: 12px; max-width: min(250px, calc(100% - 24px)); padding: 9px 13px; background: #fffaf0; color: var(--ink); border-radius: 14px 14px 14px 3px; box-shadow: 0 5px 16px rgb(0 0 0 / .5); font-size: .95rem; line-height: 1.3; pointer-events: none; }
+.bubble.fresh { animation: pop .3s ease-out; }
 .win-card blockquote { margin: 0; padding: 10px 16px; background: rgb(255 255 255 / .6); border-radius: 12px; }
 
 .controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 76px; padding: 8px 0 14px; }

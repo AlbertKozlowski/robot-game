@@ -81,7 +81,8 @@ button:disabled { opacity: .4; }
 .chip + .chip { margin-left: -14px; }
 .slot .chip .icon { width: 28px; height: 28px; stroke-width: 5; }
 .n2 .chip, .n3 .chip { width: 56px; height: 56px; } .n2 .chip .icon, .n3 .chip .icon { width: 40px; height: 40px; }
-.bubble { position: absolute; z-index: 3; top: 92px; left: 18px; right: 18px; padding: 14px 20px; background: #fffaf0; color: var(--ink); border-radius: 20px 20px 20px 4px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); font-size: 27px; line-height: 1.25; animation: pop .3s ease-out; }
+.bubble { position: absolute; z-index: 3; top: 92px; left: 18px; right: 18px; padding: 14px 20px; background: #fffaf0; color: var(--ink); border-radius: 20px 20px 20px 4px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); font-size: 27px; line-height: 1.25; }
+.bubble.fresh { animation: pop .3s ease-out; }
 
 .modal { position: fixed; z-index: 8; top: 0; left: 0; width: 1920px; height: 1080px; display: grid; place-items: center; background: rgba(12, 15, 24, .88); }
 .box { display: grid; justify-items: center; grid-gap: 26px; max-width: 1500px; padding: 44px 64px; text-align: center; background: var(--panel); border-radius: 32px; }

@@ -91,7 +91,7 @@ async function enter(name, code) {
 function showComment({ speech, view }) {
   if (!view || !speech) bubble = null;
   else if (speech.id !== bubble?.id) {
-    bubble = { ...speech, visible: true };
+    bubble = { ...speech, visible: true, fresh: true };
     if (!data.tv) playSound('chat', 0.3);
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => {
@@ -132,6 +132,8 @@ document.addEventListener('visibilitychange', keepAwake);
 
 function render() {
   app.replaceChildren(...(data?.view ? gameScreen() : data ? lobbyScreen() : homeScreen()));
+  // Every move redraws the screen; without this the bubble would pop up again each time.
+  if (bubble) bubble.fresh = false;
 }
 
 function languagePicker() {
@@ -269,7 +271,7 @@ function robot(i, moves) {
       seat && !seat.online && h('small', {}, ` ${t('away')}`)),
     h('p', { class: 'meta' },
       `${t('working', { n: healthyCount(p.body), goal: GOAL, cards: p.handCount })}${active ? ` · ${t('playingNow')}` : ''}`),
-    bubble?.visible && bubble.player === i && h('p', { class: 'bubble' }, commentText(bubble)),
+    bubble?.visible && bubble.player === i && h('p', { class: `bubble${bubble.fresh ? ' fresh' : ''}` }, commentText(bubble)),
     h('div', { class: 'body', 'data-player': i }, silhouette(),
       Object.keys(BAYS).map((color) => bay(i, color, moves))));
 }

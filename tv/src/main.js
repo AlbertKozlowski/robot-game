@@ -89,7 +89,7 @@ function show(update) {
 function showComment({ speech, view }) {
   if (!view || !speech) bubble = null;
   else if (speech.id !== bubble?.id) {
-    bubble = { ...speech, visible: true };
+    bubble = { ...speech, visible: true, fresh: true };
     playSound('chat', 0.3);
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => {
@@ -104,6 +104,8 @@ function showComment({ speech, view }) {
 function render() {
   const screen = problem ? problemScreen() : !data ? loadingScreen() : data.view ? tableScreen() : lobbyScreen();
   app.replaceChildren(...screen.filter(Boolean));
+  // Every move redraws the screen; without this the bubble would pop up again each time.
+  if (bubble) bubble.fresh = false;
   restoreFocus();
 }
 
@@ -185,7 +187,7 @@ function robot(i) {
   return h('article', { class: `robot${active ? ' active' : ''}${v.winner === i ? ' winner' : ''}` },
     h('h2', {}, p.name),
     h('p', { class: 'meta' }, away ? t('away') : t('working', { n: healthyCount(p.body), goal: GOAL, cards: p.handCount })),
-    bubble?.visible && bubble.player === i && h('p', { class: 'bubble' }, commentText(bubble)),
+    bubble?.visible && bubble.player === i && h('p', { class: `bubble${bubble.fresh ? ' fresh' : ''}` }, commentText(bubble)),
     body(i));
 }
 

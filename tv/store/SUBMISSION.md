@@ -49,7 +49,8 @@ the same name.
 - Remote, pointer, selection effect, Back: as above. Text is at least 20 px, buttons at least 75 px high.
 - Privacy: no accounts and no analytics. Player names go directly between the phone and the TV and are not
   stored on a server. The public PeerJS server (0.peerjs.com) introduces the devices to each other, so it
-  sees their IP addresses. The TV stores only the language and sound settings.
+  sees their IP addresses. The TV stores only the language and sound settings
+  and which bot comments were already used.
 - "token" in the source code is a random number that lets a phone take its seat back. It is not a credential.
 - System services: the app asks `com.webos.service.tvpower` to hold the screensaver during an active game.
   It gives up after 10 minutes without a move. If LG objects, remove `holdScreensaver` from `src/main.js`.

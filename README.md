@@ -5,9 +5,13 @@ Build a robot from four working parts before anyone else does. Full rules are in
 
 **[▶ Play now](https://albertkozlowski.github.io/robot-game/)**
 
-![A game in progress: three robots being built, with a Power part ready to install](docs/game.png)
+[![A short playthrough: parts are installed, sabotaged, repaired and stolen until one robot is complete](docs/gameplay.gif)](docs/gameplay.mp4)
+
+*Click the animation for a sharper video.*
 
 ## Screenshots
+
+![A game in progress: three robots being built, with a Power part ready to install](docs/game.png)
 
 | Illustrated rules | On a phone |
 | --- | --- |
