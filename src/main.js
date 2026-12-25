@@ -37,6 +37,7 @@ const roomFromUrl = () => location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9
 
 function leave(message) {
   room?.close();
+  cancelDrag?.();
   room = data = null;
   wakeLock?.release();
   wakeLock = null;
@@ -62,7 +63,10 @@ async function enter(name, code) {
       const before = data?.view;
       data = update;
       // Keep the selected card when only a comment or a connection changed.
-      if (before?.event.seq !== update.view?.event.seq) ui = {};
+      if (before?.event.seq !== update.view?.event.seq) {
+        ui = {};
+        cancelDrag?.();
+      }
       keepAwake();
       showComment(update);
       fx = react(before, update.view);
@@ -382,12 +386,16 @@ function hand() {
 // ---- Dragging cards onto the board (mouse, pen and touch) ----
 
 let dragged = false; // swallows the click that follows a drag
+let cancelDrag = null; // ends the drag in progress without playing the card
+
+const ENDINGS = ['pointerup', 'pointercancel', 'lostpointercapture'];
 
 function startDrag(down, card) {
   if (down.button !== 0) return;
   const source = down.currentTarget;
   const box = source.getBoundingClientRect();
   let ghost = null;
+  cancelDrag?.();
   dragged = false;
 
   const move = (e) => {
@@ -400,6 +408,9 @@ function startDrag(down, card) {
       ghost.classList.add('ghost');
       ghost.style.width = `${box.width}px`;
       document.body.append(ghost);
+      // A touch belongs to the card it started on, and render() removes that card. Without this
+      // some phones never report the end of the touch, and the ghost would stay on the screen.
+      try { app.setPointerCapture(down.pointerId); } catch { /* the touch has just ended */ }
       playSound('select');
       ui = { card: card.id };
       render();
@@ -407,19 +418,27 @@ function startDrag(down, card) {
     ghost.style.left = `${e.clientX - (down.clientX - box.left)}px`;
     ghost.style.top = `${e.clientY - (down.clientY - box.top)}px`;
   };
+  const finish = () => {
+    for (const type of ENDINGS) removeEventListener(type, stop);
+    removeEventListener('pointermove', move);
+    removeEventListener('blur', finish);
+    document.removeEventListener('visibilitychange', finish);
+    cancelDrag = null;
+    ghost?.remove();
+    if (ghost) setTimeout(() => { dragged = false; });
+  };
   const stop = (e) => {
     if (e.pointerId !== down.pointerId) return;
-    removeEventListener('pointermove', move);
-    removeEventListener('pointerup', stop);
-    removeEventListener('pointercancel', stop);
-    ghost?.remove();
-    if (!ghost) return;
-    setTimeout(() => { dragged = false; });
-    if (e.type === 'pointerup') dropAt(e.clientX, e.clientY);
+    // The card itself loses the touch when `app` takes it over; that is not the end of the drag.
+    if (e.type === 'lostpointercapture' && e.target !== app) return;
+    finish();
+    if (ghost && e.type === 'pointerup') dropAt(e.clientX, e.clientY);
   };
+  cancelDrag = finish;
+  for (const type of ENDINGS) addEventListener(type, stop);
   addEventListener('pointermove', move);
-  addEventListener('pointerup', stop);
-  addEventListener('pointercancel', stop);
+  addEventListener('blur', finish);
+  document.addEventListener('visibilitychange', finish);
 }
 
 function dropAt(x, y) {

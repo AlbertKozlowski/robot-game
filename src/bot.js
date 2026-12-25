@@ -17,7 +17,7 @@ export function pickComment({ event, winner }, actor, bots, rng = Math.random) {
     add(event.player, 'hurt');
   } else if (event.type === 'block') add(event.player, 'blocked');
   else if (event.type === 'magnet') add(actor, 'steal');
-  else if (['install', 'lock', 'swap'].includes(event.type)) add(actor, event.type);
+  else if (['install', 'lock', 'swap', 'repair', 'storm', 'turbo'].includes(event.type)) add(actor, event.type);
   return options[Math.floor(rng() * options.length)] ?? null;
 }
 

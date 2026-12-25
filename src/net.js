@@ -77,6 +77,8 @@ export class HostRoom {
     this.state = null;
     this.timer = null;
     this.speech = null; // last bot comment: { id, player, mood, line }
+    this.unsaid = {}; // per mood: lines not used yet
+    this.said = {}; // per mood: the last line used
     this.quietMoves = 0;
     this.naggedAt = -1; // event during which a bot already complained
   }
@@ -217,9 +219,12 @@ export class HostRoom {
   }
 
   say({ player, mood }) {
-    const count = commentCount(mood);
-    let line = Math.floor(Math.random() * count);
-    if (this.speech?.mood === mood && this.speech.line === line) line = (line + 1) % count;
+    // Go through every line of a mood before any of them comes back, also across games.
+    if (!this.unsaid[mood]?.length) this.unsaid[mood] = Array.from({ length: commentCount(mood) }, (_, i) => i);
+    const choices = this.unsaid[mood].filter((i) => i !== this.said[mood]);
+    const line = choices[Math.floor(Math.random() * choices.length)];
+    this.unsaid[mood] = this.unsaid[mood].filter((i) => i !== line);
+    this.said[mood] = line;
     this.speech = { id: (this.speech?.id ?? 0) + 1, player, mood, line };
     this.quietMoves = 0;
     note(this.state, 'say', { p: this.seats[player].name, mood, line });

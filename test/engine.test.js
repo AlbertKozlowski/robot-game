@@ -110,12 +110,27 @@ test('the public table for a TV shows no hands at all', () => {
   for (const c of [...s.players.flatMap((p) => p.hand), ...s.deck]) assert.ok(!json.includes(`"${c.id}"`));
 });
 
+test('bigger tables get more parts, so games do not drag on', () => {
+  assert.deepEqual([2, 3, 4, 5, 6].map((n) => buildDeck(n).length), [72, 72, 72, 76, 80]);
+  for (const players of [5, 6]) {
+    for (let g = 0; g < 40; g++) {
+      const rng = seeded(g * 100 + players);
+      const s = newGame(Array.from({ length: players }, (_, i) => `B${i}`), rng);
+      let turns = 0;
+      while (s.winner === null) {
+        assert.ok(++turns <= 100 * players, `${players} players, game ${g}: over 100 rounds`);
+        applyMove(s, s.turn, chooseMove(s, s.turn), rng);
+      }
+    }
+  }
+});
+
 test('bots finish 300 games and no card is lost or duplicated', () => {
-  const total = buildDeck().length;
   const lengths = [];
   for (let g = 0; g < 300; g++) {
     const rng = seeded(g);
     const s = newGame(Array.from({ length: 2 + (g % 5) }, (_, i) => `B${i}`), rng);
+    const total = buildDeck(s.players.length).length;
     let turns = 0;
     while (s.winner === null) {
       assert.ok(++turns < 3000, `game ${g} does not finish`);

@@ -6,13 +6,16 @@ export const MAX_PLAYERS = 6;
 
 const ACTIONS = { magnet: 3, surge: 3, scrapyard: 2, storm: 2, turbo: 3 };
 
-export function buildDeck() {
+/** Up to 4 players share 72 cards. Each player above that adds one more part of every colour:
+ * otherwise nearly all parts end up on the robots, and a game can drag on for hundreds of rounds. */
+export function buildDeck(players = 2) {
+  const parts = 5 + Math.max(0, players - 4);
   const deck = [];
   const add = (n, props) => {
     for (let i = 0; i < n; i++) deck.push({ id: `k${deck.length}`, ...props });
   };
   for (const color of COLORS) {
-    add(5, { kind: 'module', color });
+    add(parts, { kind: 'module', color });
     add(4, { kind: 'fault', color });
     add(4, { kind: 'patch', color });
   }
@@ -35,7 +38,7 @@ export function newGame(names, rng = Math.random) {
   if (names.length < 2 || names.length > MAX_PLAYERS) throw new Error('err_players');
   const state = {
     players: names.map((name) => ({ name, hand: [], body: [] })),
-    deck: shuffle(buildDeck(), rng),
+    deck: shuffle(buildDeck(names.length), rng),
     discard: [],
     turn: Math.floor(rng() * names.length),
     extra: false, // true after Turbo: the same player acts again
