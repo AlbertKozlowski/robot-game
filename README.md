@@ -9,13 +9,9 @@ Build a robot from four working parts before anyone else does. Full rules are in
 
 *Click the animation for a sharper video.*
 
-## Screenshots
+## How to Play
 
-![A game in progress: three robots being built, with a Power part ready to install](docs/game.png)
-
-| Illustrated rules | On a phone |
-| --- | --- |
-| <img src="docs/rules.png" width="480" alt="The How to play guide, with pictures of the cards and what they do"> | <img src="docs/mobile.png" width="260" alt="The game on a phone-sized screen"> |
+<img src="docs/rules.png" width="640" alt="The How to play guide, with pictures of the cards and what they do">
 
 ## Running
 
