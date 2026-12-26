@@ -188,7 +188,7 @@ dialog::backdrop { background: rgb(0 0 0 / .7); }
 .sum .card { width: 78px; min-height: 112px; }
 .sum .card .kind { display: none; }
 .rules-body .sum .card .title { font-size: 11px; }
-.rules-body .fan .gear { width: 15px; height: 15px; }
+.rules-body .fan .gear, .rules-body .sum .card .gear { width: 15px; height: 15px; }
 .scrapped { width: 84px; height: 84px; flex: none; display: grid; place-items: center; border: 2px dashed #82929c; border-radius: 12px; color: var(--ink); background: #48545c; }
 .scrapped .icon { width: 64px; height: 64px; }
 @media (max-width: 640px) {

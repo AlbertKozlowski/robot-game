@@ -234,6 +234,8 @@ export const STRINGS = {
     r_scrapyard: 'Take any part you do not have from the scrap pile and put it on your robot.',
     r_storm: 'Every part with a single patch loses it, on all robots, including yours. Armour holds.',
     r_turbo: 'Draw up to four cards, then take another turn straight away.',
+    r_deck: 'Five or six players',
+    r_deckText: 'With more than four players, each extra player adds one more part of every colour to the deck, so that parts do not run out. Cards in the deck: {four} for 2–4 players, {five} for 5 and {six} for 6.',
   },
 
   // Bot comments avoid gendered verb forms, because bots have both male and female names.
@@ -470,6 +472,8 @@ export const STRINGS = {
     r_scrapyard: 'Weź ze złomu dowolną część, której nie masz, i zamontuj ją w swoim robocie.',
     r_storm: 'Każda część z jedną łatką ją traci, we wszystkich robotach, w Twoim też. Pancerz wytrzymuje.',
     r_turbo: 'Dobierz do czterech kart i od razu zagraj jeszcze raz.',
+    r_deck: 'Gra w pięć lub sześć osób',
+    r_deckText: 'Gdy gra więcej niż cztery osoby, za każdą dodatkową do talii dochodzi po jednej części w każdym kolorze, żeby części nie zabrakło. Liczba kart w talii: {four} dla 2–4 osób, {five} dla 5 i {six} dla 6.',
   },
 };
 

@@ -1,5 +1,5 @@
 // The illustrated rules, built from the same cards and parts as the game itself.
-import { slotStatus } from './engine.js';
+import { buildDeck, COLORS, slotStatus } from './engine.js';
 import { label, t } from './i18n.js';
 import { icon, silhouette } from './art.js';
 import { bayStyle, cardFace, h, partFace } from './cards.js';
@@ -91,6 +91,12 @@ function content() {
       h('div', { class: 'actions' }, ['magnet', 'surge', 'scrapyard', 'storm', 'turbo'].map((name) =>
         h('div', { class: 'tile' }, picture(action(name)),
           h('p', {}, h('b', {}, `${t(name)}.`), ' ', t(`r_${name}`)))))),
+
+    h('section', {},
+      h('h3', {}, t('r_deck')),
+      h('p', {}, t('r_deckText', { four: buildDeck(4).length, five: buildDeck(5).length, six: buildDeck(6).length })),
+      h('div', { class: 'match' }, COLORS.map((color) =>
+        h('div', { class: 'sum' }, '+', picture(module(color)))))),
   ];
 }
 
